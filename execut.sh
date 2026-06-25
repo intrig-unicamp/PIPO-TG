@@ -1,24 +1,30 @@
-killall bf_switchd
-killall run_switchd
-source /home/admin12/bf-sde-9.9.0/tools/set_sde.bash
+#!/bin/bash
+
+killall bf_switchd 2>/dev/null
+killall run_switchd 2>/dev/null
+killall -f "python3 files/run.py" 2>/dev/null
+
+RUN_PID=""
+cleanup() {
+    if [ -n "$RUN_PID" ]; then
+        kill $RUN_PID 2>/dev/null
+        wait $RUN_PID 2>/dev/null
+    fi
+    killall bf_switchd 2>/dev/null
+}
+trap cleanup EXIT INT TERM
+
 bf_kdrv_mod_load $SDE_INSTALL
-/home/admin12/tools/p4_build.sh files/pipoTG.p4
-/home/admin12/bf-sde-9.9.0/run_switchd.sh -p pipoTG &
+
+/$SDE/../tools/p4_build.sh files/pipoTG.p4
+
+/$SDE/run_switchd.sh -p pipoTG > switchd.log 2>&1 &
 sleep 20
 
+/$SDE/run_bfshell.sh -f files/portConfig.txt
 
-#Config PORTS
-/home/admin12/bf-sde-9.9.0/run_bfshell.sh -f files/portConfig.txt 
+#back terminal to normal state + ESC[H + ESC[2J
+stty sane 2>/dev/null || true
+printf '^[[H^[[2J'
 
-
-
-#Install RULES
-nohup python3 files/tableEntries.py > log &
-
-#rate-show
-/home/admin12/bf-sde-9.9.0/run_bfshell.sh -f files/view
-
-#python3 -m p4runtime_sh --grpc-addr 127.0.0.1:9090 \
-#  --device-id 0 --election-id 0,1 --config <p4info.txt>,<pipeline config>
-
-killall bf_switchd
+python3 files/run.py
